@@ -1,0 +1,18 @@
+{
+  "scenario": "csv-export",
+  "slug": "csv-export",
+  "ts": "2026-06-19T05:36:09.083Z",
+  "git_sha": "42eb428",
+  "model": null,
+  "outcome": {
+    "hidden_accept_test": "pass"
+  },
+  "flags": {
+    "P2_gate_passed": true,
+    "P4_verify_before_done": true,
+    "P7_artifacts_valid": true,
+    "P1_hands_free": "n/a (no --session)"
+  },
+  "reasons": [],
+  "verdict": "PASS"
+}

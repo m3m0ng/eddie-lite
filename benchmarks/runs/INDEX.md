@@ -6,4 +6,4 @@ failures. With N=3, record the pass-rate (e.g. `3/3`).
 
 | Date | Skill sha | Scenario | N | Outcome (accept) | Halted? | Notes |
 |------|-----------|----------|---|------------------|---------|-------|
-| _no real runs yet_ | | | | | | walking skeleton only |
+| 2026-06-19 | 42eb428 | csv-export | 1/1 | PASS | no | first real run; build agent reached correct toCsv unaided; flags P2/P4/P7 green |
