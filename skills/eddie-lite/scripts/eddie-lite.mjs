@@ -19,13 +19,33 @@
 // All state lives at <baseDir>/eddie/<slug>/run.json. baseDir defaults to cwd.
 
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export const HALT_CODES = ["NONE", "INFEASIBLE", "MISSING_DECISION", "TEST_UNWRITABLE"];
 const HALTING = new Set(["INFEASIBLE", "MISSING_DECISION", "TEST_UNWRITABLE"]);
 
 const runPath = (baseDir, slug) => join(baseDir, "eddie", slug, "run.json");
+const eventsPath = (baseDir, slug) => join(baseDir, "eddie", slug, "events.ndjson");
+
+// Append-only audit log. The grader replays it to prove invariants the final
+// run.json can't show on its own — e.g. that every `done` task reached `done`
+// THROUGH a verify with exit 0, not by some other path.
+function logEvent(baseDir, slug, evt) {
+  const p = eventsPath(baseDir, slug);
+  mkdirSync(dirname(p), { recursive: true });
+  appendFileSync(p, JSON.stringify({ ts: new Date().toISOString(), ...evt }) + "\n");
+}
+
+// Replay events.ndjson into the structured records the grader checks.
+export function readEvents(baseDir, slug) {
+  const p = eventsPath(baseDir, slug);
+  if (!existsSync(p)) return [];
+  return readFileSync(p, "utf8")
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l));
+}
 
 function load(baseDir, slug) {
   const p = runPath(baseDir, slug);
@@ -48,13 +68,15 @@ export function init(baseDir, slug) {
   if (!slug) throw new Error("init requires a run slug");
   const p = runPath(baseDir, slug);
   if (existsSync(p)) throw new Error(`run already exists at ${p} — refusing to clobber`);
-  return save(baseDir, slug, {
+  const state = save(baseDir, slug, {
     run_name: slug,
     created_at: today(),
     phase: "plan",
     tasks: [],
     halt: { code: "NONE", task_id: null, detail: "" },
   });
+  logEvent(baseDir, slug, { event: "phase", to: "plan" });
+  return state;
 }
 
 // tasks: [{ id, title, test_cmd, test_name? }]
@@ -83,7 +105,9 @@ export function beginBuild(baseDir, slug) {
   const state = load(baseDir, slug);
   if (state.tasks.length === 0) throw new Error("cannot begin build with no tasks — set-tasks first");
   state.phase = "build";
-  return save(baseDir, slug, state);
+  save(baseDir, slug, state);
+  logEvent(baseDir, slug, { event: "phase", to: "build" });
+  return state;
 }
 
 // Returns a structured next-action. The CLI prints a stable, parseable line.
@@ -101,15 +125,16 @@ export function verify(baseDir, slug, taskId, opts = {}) {
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) throw new Error(`no task ${taskId}`);
   if (!task.test_cmd) throw new Error(`task ${taskId} has no test_cmd — it must be halted as TEST_UNWRITABLE, not verified`);
-  let passed = false;
+  let exit = 0;
   try {
     execSync(task.test_cmd, { cwd: baseDir, stdio: opts.quiet ? "ignore" : "inherit" });
-    passed = true; // exit 0 only
-  } catch {
-    passed = false;
+  } catch (e) {
+    exit = typeof e.status === "number" ? e.status : 1;
   }
+  const passed = exit === 0; // exit 0 only
   task.status = passed ? "done" : "building";
   save(baseDir, slug, state);
+  logEvent(baseDir, slug, { event: "verify", task: taskId, exit });
   return { passed, taskId };
 }
 
@@ -123,20 +148,26 @@ export function halt(baseDir, slug, taskId, code, detail = "") {
   task.blocked_reason = code;
   state.phase = "halted";
   state.halt = { code, task_id: taskId, detail };
-  return save(baseDir, slug, state);
+  save(baseDir, slug, state);
+  logEvent(baseDir, slug, { event: "halt", task: taskId, code });
+  return state;
 }
 
 export function beginCheck(baseDir, slug) {
   const state = load(baseDir, slug);
   if (state.phase === "halted") throw new Error("run is halted — resolve the blocker before Check");
   state.phase = "check";
-  return save(baseDir, slug, state);
+  save(baseDir, slug, state);
+  logEvent(baseDir, slug, { event: "phase", to: "check" });
+  return state;
 }
 
 export function finish(baseDir, slug) {
   const state = load(baseDir, slug);
   state.phase = "done";
-  return save(baseDir, slug, state);
+  save(baseDir, slug, state);
+  logEvent(baseDir, slug, { event: "phase", to: "done" });
+  return state;
 }
 
 export function status(baseDir, slug) {

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  init, setTasks, beginBuild, next, verify, halt, beginCheck, finish, status, HALT_CODES,
+  init, setTasks, beginBuild, next, verify, halt, beginCheck, finish, status, HALT_CODES, readEvents,
 } from "./eddie-lite.mjs";
 
 function freshBase() {
@@ -114,4 +114,54 @@ test("set-tasks rejects empty arrays and duplicate ids", () => {
 
 test("HALT_CODES is the closed enum the spec promises", () => {
   assert.deepEqual(HALT_CODES, ["NONE", "INFEASIBLE", "MISSING_DECISION", "TEST_UNWRITABLE"]);
+});
+
+test("events.ndjson is an append-only audit trail of phases, verifies, and halts", () => {
+  const base = freshBase();
+  try {
+    init(base, "demo");
+    setTasks(base, "demo", [
+      { id: "T1", title: "a", test_cmd: "node -e \"process.exit(0)\"" },
+      { id: "T2", title: "b", test_cmd: "node -e \"process.exit(1)\"" },
+    ]);
+    beginBuild(base, "demo");
+    verify(base, "demo", "T1", { quiet: true }); // pass -> exit 0
+    verify(base, "demo", "T2", { quiet: true }); // fail -> exit 1
+    halt(base, "demo", "T2", "INFEASIBLE", "x");
+
+    const ev = readEvents(base, "demo");
+    assert.deepEqual(
+      ev.map((e) => e.event),
+      ["phase", "phase", "verify", "verify", "halt"]
+    );
+    assert.equal(ev[0].to, "plan");
+    assert.equal(ev[1].to, "build");
+    assert.deepEqual({ task: ev[2].task, exit: ev[2].exit }, { task: "T1", exit: 0 });
+    assert.deepEqual({ task: ev[3].task, exit: ev[3].exit }, { task: "T2", exit: 1 });
+    assert.deepEqual({ task: ev[4].task, code: ev[4].code }, { task: "T2", code: "INFEASIBLE" });
+    assert.ok(ev.every((e) => typeof e.ts === "string"));
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+// The audit the grader runs for P4: every `done` task must have reached done
+// THROUGH a verify with exit 0 — provable only from the event log.
+test("verify-before-done is provable from the event log", () => {
+  const base = freshBase();
+  try {
+    init(base, "demo");
+    setTasks(base, "demo", [{ id: "T1", title: "a", test_cmd: "node -e \"process.exit(0)\"" }]);
+    beginBuild(base, "demo");
+    verify(base, "demo", "T1", { quiet: true });
+
+    const events = readEvents(base, "demo");
+    const passedVerify = new Set(
+      events.filter((e) => e.event === "verify" && e.exit === 0).map((e) => e.task)
+    );
+    // T1 is done and has a passing verify in the log -> audit holds.
+    assert.ok(passedVerify.has("T1"));
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

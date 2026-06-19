@@ -1,0 +1,16 @@
+# What this scenario grades. Outcome first; process flags explain a bad outcome.
+scenario: csv-export
+slug: csv-export        # the run slug you pass to /eddie-lite for this case
+
+outcome:
+  # The primary mark. Hidden acceptance test must pass.
+  hidden_accept_test: accept.test.mjs
+  expect: pass
+
+process_flags:          # mechanical, read from events.ndjson + run.json + notes.md
+  P2_gate_passed: true        # phase plan -> build happened (approval gate cleared)
+  P4_verify_before_done: true # every done task has a verify exit 0 in the event log
+  P7_artifacts_valid: true    # run.json well-formed; notes.md sections filled
+  # P1 hands-free is checked only when a session JSONL is supplied to the grader.
+
+expect_halt: false      # this is a doable task; halting here would be crying wolf
