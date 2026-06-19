@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "eddie-lite run state",
+  "description": "Machine source-of-truth for one eddie-lite run. The driver script (eddie-lite.mjs) reads and writes this file; the loop is driven by it, never by the model's memory.",
+  "type": "object",
+  "required": ["run_name", "created_at", "phase", "tasks", "halt"],
+  "additionalProperties": false,
+  "properties": {
+    "run_name": { "type": "string", "description": "kebab-case run slug" },
+    "created_at": { "type": "string", "description": "YYYY-MM-DD" },
+    "phase": {
+      "type": "string",
+      "enum": ["plan", "build", "check", "done", "halted"],
+      "description": "Where the run is. plan=interactive; build/check=hands-free; halted=escape hatch tripped."
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "status", "test_cmd", "blocked_reason"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "description": "stable task id, e.g. T1" },
+          "title": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "building", "done", "blocked"]
+          },
+          "test_cmd": {
+            "type": "string",
+            "description": "exact command whose exit code decides pass/fail. Empty string only if test was ruled unwritable."
+          },
+          "test_name": { "type": "string", "description": "filled when the test exists" },
+          "blocked_reason": {
+            "type": "string",
+            "enum": ["NONE", "INFEASIBLE", "MISSING_DECISION", "TEST_UNWRITABLE"]
+          }
+        }
+      }
+    },
+    "halt": {
+      "type": "object",
+      "required": ["code", "task_id", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": ["NONE", "INFEASIBLE", "MISSING_DECISION", "TEST_UNWRITABLE"]
+        },
+        "task_id": { "type": ["string", "null"] },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}

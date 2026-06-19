@@ -1,22 +1,22 @@
 {
-  "name": "eddie-marketplace",
+  "name": "eddie-lite-marketplace",
   "owner": {
     "name": "m3m0ng",
     "email": "elegyhao@gmail.com"
   },
   "metadata": {
-    "description": "EDDIE — a meta-skill for professional-grade product development with AI",
-    "version": "0.2.0"
+    "description": "eddie-lite — fast, low-interruption product development with AI. Decide once, then hands-free.",
+    "version": "0.1.0"
   },
   "plugins": [
     {
-      "name": "eddie",
+      "name": "eddie-lite",
       "source": {
         "source": "url",
-        "url": "https://github.com/m3m0ng/eddie.git"
+        "url": "https://github.com/m3m0ng/eddie-lite.git"
       },
-      "description": "EDDIE — Explore, Define, Design, Implement, Evaluate. A meta-skill that walks non-technical builders through professional-grade product development with AI agents. Domain-agnostic (software, craft, process redesign, research).",
-      "version": "0.2.0",
+      "description": "eddie-lite — the fast, low-interruption sibling of EDDIE. Decide once in Plan, then Build and Check run hands-free (research + development by subagents). One gate, not five, with the loop kept on rails by a tiny driver script.",
+      "version": "0.1.0",
       "strict": true
     }
   ]

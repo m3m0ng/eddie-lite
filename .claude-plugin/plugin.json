@@ -1,6 +1,6 @@
 {
-  "name": "eddie",
-  "description": "EDDIE — Explore, Define, Design, Implement, Evaluate. A meta-skill that walks non-technical builders through professional-grade product development with AI agents. Domain-agnostic (software, craft, process redesign, research).",
+  "name": "eddie-lite",
+  "description": "eddie-lite — the fast, low-interruption sibling of EDDIE. You decide once in Plan, then Build and Check run hands-free with research + development by subagents. One gate, not five. A tiny driver script keeps the loop, pass/fail, and stop-and-ask rule on rails so hands-free can't drift.",
   "author": {
     "name": "m3m0ng",
     "email": "elegyhao@gmail.com"
